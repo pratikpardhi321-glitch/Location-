@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live GPS Camera Editor</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #111;
+  color: white;
+  text-align: center;
+}
+
+h2 {
+  margin: 15px 0;
+}
+
+.container {
+  position: relative;
+  width: 95%;
+  max-width: 500px;
+  margin: auto;
+}
+
+canvas {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.overlay {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  right: 20px;
+  background: rgba(0,0,0,0.6);
+  padding: 12px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.controls {
+  margin: 15px;
+}
+
+button, input {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 6px;
+  border: none;
+}
+
+button {
+  background: #ff3366;
+  color: white;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Live GPS Camera Editor</h2>
+
+<div class="container">
+  <canvas id="canvas"></canvas>
+  <div class="overlay" id="info">
+    Fetching location...
+  </div>
+</div>
+
+<div class="controls">
+  <input type="file" accept="image/*" id="imageInput"><br>
+  <input type="time" id="timeInput">
+  <button onclick="setCustomTime()">Set Time</button>
+  <button onclick="downloadImage()">Download</button>
+</div>
+
+<script>
+let canvas = document.getElementById("canvas");
+let ctx = canvas.getContext("2d");
+let infoBox = document.getElementById("info");
+let img = new Image();
+
+let latitude = "";
+let longitude = "";
+let currentTime = new Date();
+
+function formatDateTime(date) {
+  return date.toLocaleString();
+}
+
+// ===== FETCH GPS =====
+function getLocation() {
+  if (!navigator.geolocation) {
+    infoBox.innerHTML = "Geolocation not supported";
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      latitude = position.coords.latitude.toFixed(6);
+      longitude = position.coords.longitude.toFixed(6);
+      updateOverlay();
+    },
+    error => {
+      infoBox.innerHTML = "Location denied or unavailable";
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    }
+  );
+}
+
+function updateOverlay() {
+  infoBox.innerHTML = `
+    Latitude: ${latitude}<br>
+    Longitude: ${longitude}<br>
+    ${formatDateTime(currentTime)}
+  `;
+  drawCanvas();
+}
+
+// ===== IMAGE LOAD =====
+document.getElementById("imageInput").addEventListener("change", function(e){
+  const reader = new FileReader();
+  reader.onload = function(event) {
+    img.onload = function() {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      drawCanvas();
+    }
+    img.src = event.target.result;
+  }
+  reader.readAsDataURL(e.target.files[0]);
+});
+
+// ===== DRAW EVERYTHING =====
+function drawCanvas() {
+  if (!img.src) return;
+
+  ctx.drawImage(img, 0, 0);
+
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.fillRect(20, canvas.height - 120, canvas.width - 40, 100);
+
+  ctx.fillStyle = "white";
+  ctx.font = "20px Arial";
+  ctx.fillText("Lat: " + latitude, 40, canvas.height - 80);
+  ctx.fillText("Lon: " + longitude, 40, canvas.height - 50);
+  ctx.fillText(formatDateTime(currentTime), 40, canvas.height - 20);
+}
+
+// ===== CUSTOM TIME =====
+function setCustomTime() {
+  let timeValue = document.getElementById("timeInput").value;
+  if (!timeValue) return;
+
+  let [hours, minutes] = timeValue.split(":");
+  currentTime.setHours(hours);
+  currentTime.setMinutes(minutes);
+
+  updateOverlay();
+}
+
+// ===== DOWNLOAD =====
+function downloadImage() {
+  let link = document.createElement("a");
+  link.download = "gps_image.png";
+  link.href = canvas.toDataURL();
+  link.click();
+}
+
+// Run GPS on load
+getLocation();
+</script>
+
+</body>
+</html>
